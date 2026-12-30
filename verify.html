@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eurekaaa – Verify</title>
+<style>
+:root{--bg:#F2F2F7;--ink:#1C1C1E;--mut:#6E6E73;--ac:#0A7AFF;--ln:rgba(60,60,67,.16);--card:#fff;--ok:#16A34A;--bad:#E5484D}
+@media(prefers-color-scheme:dark){:root{--bg:#0B0B10;--ink:#F5F5F7;--mut:#9A9AA3;--ac:#3395FF;--ln:rgba(255,255,255,.14);--card:#1b1b22;--ok:#4ADE80;--bad:#FF6B70}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:620px;margin:0 auto;padding:24px 16px 40px}h1{margin:0 0 4px;font-size:34px;letter-spacing:-.03em}
+p{color:var(--mut);margin:6px 0 16px}.g{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:120px;background:var(--card);border:2px dashed var(--ln);border-radius:20px;cursor:pointer;text-align:center;padding:10px;font-weight:600;transition:transform .3s}
+label:active{transform:scale(.97)}label small{color:var(--mut);font-weight:400;word-break:break-all}label.has{border-style:solid;border-color:var(--ac)}input{display:none}
+button{margin-top:14px;width:100%;padding:15px;border:0;border-radius:18px;background:var(--ac);color:#fff;font:inherit;font-weight:700;cursor:pointer}button:disabled{opacity:.4}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:16px;background:var(--card);border-radius:16px;overflow:hidden}
+th,td{padding:9px 8px;text-align:left;border-top:1px solid var(--ln);vertical-align:top;word-break:break-all}th{color:var(--mut);font-size:12px}
+.ok{color:var(--ok);font-weight:800}.bad{color:var(--bad);font-weight:800}td small{display:block;color:var(--bad)}
+.n{margin-top:14px;font-size:13px;color:var(--mut)}
+</style></head><body><main>
+<h1>Verify</h1><p>Pick two images to compare. Everything runs on your device and nothing is uploaded.</p>
+<div class="g"><label id="la">Image A<small>Input image used</small><input id="fa" type="file" accept="image/*"></label>
+<label id="lb">Image B<small>Result image</small><input id="fb" type="file" accept="image/*"></label></div>
+<button id="go" disabled>Compare</button><div id="out"></div>
+<h2 style="font-size:20px;margin:26px 0 6px">Why this works</h2>
+<p>The output is made from the cropped input photo. No pixel is added, removed or recoloured. Each one only moves to a new place.</p>
+<p>So both images have the same number of pixels, the same Red, Green and Blue totals and the same colours. File size and pixel-by-pixel results differ because the pixels moved.</p>
+<p><b>Histogram:</b> a graph counting how many pixels have each brightness or colour value. It ignores where the pixels are, so both graphs should look exactly the same.</p>
+<h2 style="font-size:20px;margin:22px 0 6px">Check on other websites</h2>
+<p>Test the Input PNG and the Output PNG one at a time, then compare the results.</p>
+<p><a style="color:var(--ac)" href="https://dcode.fr/image-histogram" target="_blank" rel="noopener">dCode histogram</a>: compares brightness graphs (grey only, not separate R, G, B).</p>
+<p><a style="color:var(--ac)" href="https://onlinetools.com/image/analyze-image" target="_blank" rel="noopener">Online Tools analyzer</a>: compare total pixels, unique colours and the colour list.</p>
+<script>
+const $=s=>document.querySelector(s),F={};
+async function dec(f){let b;try{b=await createImageBitmap(f,{premultiplyAlpha:'none',colorSpaceConversion:'none'})}catch(_){b=await createImageBitmap(f)}
+const c=document.createElement('canvas');c.width=b.width;c.height=b.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(b,0,0);const d=x.getImageData(0,0,b.width,b.height);b.close&&b.close();return d}
+function stats(d){let r=0,g=0,b=0,u=0,cr=0,cg=0,cb=0,cn=0;const bits=new Uint8Array(1<<21);
+for(let i=0;i<d.length;i+=4){const R=d[i],G=d[i+1],B=d[i+2],k=R<<16|G<<8|B;r+=R;g+=G;b+=B;
+if(!(bits[k>>3]&(1<<(k&7)))){bits[k>>3]|=1<<(k&7);u++}
+if(R>G&&R>B)cr++;else if(G>R&&G>B)cg++;else if(B>R&&B>G)cb++;else cn++}
+return{r,g,b,u,cr,cg,cb,cn,n:d.length/4}}
+['a','b'].forEach(k=>$('#f'+k).onchange=e=>{const f=e.target.files[0];if(!f)return;F[k]=f;const l=$('#l'+k);l.classList.add('has');l.querySelector('small').textContent=f.name;$('#go').disabled=!(F.a&&F.b)});
+$('#go').onclick=async()=>{
+ const o=$('#out');o.innerHTML='<p>Comparing…</p>';$('#go').disabled=true;
+ try{
+  const A=await dec(F.a),sa=stats(A.data),B=await dec(F.b),sb=stats(B.data);
+  let same=null;if(A.width===B.width&&A.height===B.height){same=0;const x=new Uint32Array(A.data.buffer),y=new Uint32Array(B.data.buffer);for(let i=0;i<x.length;i++)if(x[i]===y[i])same++}
+  const L=n=>n.toLocaleString(),rows=[];
+  const add=(k,a,b,num)=>{const ok=a===b;rows.push(`<tr><td>${k}</td><td>${num?L(a):a}</td><td><span class="${ok?'ok':'bad'}">${ok?'✓':'✗'}</span> ${num?L(b):b}${!ok&&num?`<small>Δ ${b-a>0?'+':''}${L(b-a)}</small>`:''}</td></tr>`)};
+  add('Resolution',A.width+' × '+A.height,B.width+' × '+B.height);add('File format',F.a.type||'unknown',F.b.type||'unknown');add('File size (bytes)',F.a.size,F.b.size,1);
+  add('Total pixels',sa.n,sb.n,1);add('Red (R) sum',sa.r,sb.r,1);add('Green (G) sum',sa.g,sb.g,1);add('Blue (B) sum',sa.b,sb.b,1);add('Unique colors',sa.u,sb.u,1);
+  add('Red-dominant pixels',sa.cr,sb.cr,1);add('Green-dominant pixels',sa.cg,sb.cg,1);add('Blue-dominant pixels',sa.cb,sb.cb,1);add('Neutral/tied pixels',sa.cn,sb.cn,1);
+  const pc=same===null?'<p class="n">Sizes differ, so pixels can’t be compared one by one.</p>':`<table><tr><th>Pixel-by-pixel</th><th>Count</th></tr><tr><td>Unchanged</td><td>${L(same)} (${(same/sa.n*100).toFixed(2)}%)</td></tr><tr><td>Changed</td><td>${L(sa.n-same)} (${(100-same/sa.n*100).toFixed(2)}%)</td></tr></table>`;
+  o.innerHTML=`<table><tr><th>Property</th><th>Image A</th><th>Image B</th></tr>${rows.join('')}</table>${pc}
+  <p class="n">Red/green/blue-dominant means that channel is strictly the largest in the pixel. Matching RGB totals alone do not prove two images are identical: a rearranged image has the same totals. Only a pixel-by-pixel match of 100% means identical pixels.</p>`;
+ }catch(e){console.error(e);o.innerHTML='<p>Could not read one of the files at full size on this device.</p>'}
+ $('#go').disabled=false;
+};
+</script></main></body></html>
